@@ -1,0 +1,84 @@
+generator client {
+  provider = "prisma-client-js"
+}
+
+datasource db {
+  provider = "sqlite"
+  url      = env("DATABASE_URL")
+}
+
+enum Role {
+  USER
+  MERCHANT
+}
+
+enum TicketStatus {
+  EN_ATTENTE
+  ANNULE
+  SERVI
+}
+
+enum QueueState {
+  OUVERTE
+  FERMEE
+  PAUSE
+}
+
+model User {
+  id         String   @id @default(cuid())
+  email      String   @unique
+  passHash   String
+  role       Role     @default(USER)
+  commerceId String?
+  commerce   Commerce? @relation(fields: [commerceId], references: [id])
+
+  tickets    Ticket[]
+
+  createdAt  DateTime @default(now())
+  updatedAt  DateTime @updatedAt
+}
+
+model Commerce {
+  id            String     @id
+  name          String
+  state         QueueState @default(OUVERTE)
+  avgServiceSec Int        @default(600)
+
+  users         User[]
+  tickets       Ticket[]
+  events        TicketEvent[]
+
+  createdAt     DateTime   @default(now())
+  updatedAt     DateTime   @updatedAt
+}
+
+model Ticket {
+  id           String       @id
+  commerceId   String
+  commerce     Commerce     @relation(fields: [commerceId], references: [id])
+  userId       String
+  user         User         @relation(fields: [userId], references: [id])
+
+  joinedAt     DateTime     @default(now())
+  servedAt     DateTime?
+  cancelledAt  DateTime?
+  durationSec  Int?
+
+  status       TicketStatus @default(EN_ATTENTE)
+
+  @@index([commerceId, status, joinedAt])
+  @@index([userId, commerceId, status])
+}
+
+model TicketEvent {
+  id         String   @id @default(cuid())
+  commerceId String
+  commerce   Commerce @relation(fields: [commerceId], references: [id])
+
+  type       String   // join | served | cancel
+  at         DateTime @default(now())
+  ticketId   String?
+  metaJson   String?
+
+  @@index([commerceId, at])
+}
